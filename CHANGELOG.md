@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- 2026-11-29: Update tsx and ESLint dependencies to pick up esbuild 0.28.2
+  (GHSA-g7r4-m6w7-qqqr) and minimatch 11.0.9 (GHSA-g3hv-75wg-m249).
+
 ### Added
 
 - The Docker workflow attests build provenance for every pushed GHCR image
