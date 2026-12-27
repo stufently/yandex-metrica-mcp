@@ -31,7 +31,7 @@ export function registerListCounters(server: McpServer, config: Config): void {
           search: args.search,
           sort: args.sort,
         });
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }

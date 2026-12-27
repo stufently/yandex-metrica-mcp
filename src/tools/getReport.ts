@@ -62,7 +62,7 @@ export function registerGetReport(server: McpServer, config: Config): void {
             lang: args.lang,
             preset: args.preset,
           });
-          return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+          return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
         }
 
         const result = await client.getReport({
@@ -82,7 +82,7 @@ export function registerGetReport(server: McpServer, config: Config): void {
           include_undefined: args.include_undefined,
           preset: args.preset,
         });
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }

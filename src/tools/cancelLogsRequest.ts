@@ -27,7 +27,7 @@ export function registerCancelLogsRequest(server: McpServer, config: Config): vo
           counter_id: args.counter_id,
           request_id: args.request_id,
         });
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }

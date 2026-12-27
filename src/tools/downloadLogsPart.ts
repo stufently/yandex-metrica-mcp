@@ -112,16 +112,12 @@ export function registerDownloadLogsPart(server: McpServer, config: Config): voi
           content: [
             {
               type: "text" as const,
-              text: JSON.stringify(
-                {
-                  mode: args.mode,
-                  truncated,
-                  bytes_read: total_read,
-                  content: text,
-                },
-                null,
-                2,
-              ),
+              text: JSON.stringify({
+                mode: args.mode,
+                truncated,
+                bytes_read: total_read,
+                content: text,
+              }),
             },
           ],
         };
