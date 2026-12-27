@@ -58,11 +58,27 @@ export function registerGetReport(server: McpServer, config: Config): void {
             limit: args.limit,
             offset: args.offset,
             accuracy: args.accuracy,
+            currency: args.currency,
+            attribution: args.attribution,
             include_undefined: args.include_undefined,
             lang: args.lang,
             preset: args.preset,
           });
           return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+        }
+
+        if (args.filters_a || args.filters_b) {
+          return {
+            isError: true as const,
+            content: [
+              {
+                type: "text" as const,
+                text:
+                  "filters_a and filters_b work only in a period comparison: add date1_b and " +
+                  "date2_b, or use filters for a single period.",
+              },
+            ],
+          };
         }
 
         const result = await client.getReport({

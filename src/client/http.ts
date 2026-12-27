@@ -84,27 +84,46 @@ export function createHttpClient(config: Config) {
     Accept: "application/json",
   };
 
-  async function attemptRequest(method: "GET" | "POST", url: URL): Promise<Response> {
+  type Method = "GET" | "POST" | "DELETE";
+
+  // `read` runs under the timeout too: a server that sends headers and then
+  // stalls must not hang the tool call.
+  async function attemptRequest<T>(
+    method: Method,
+    url: URL,
+    read: (response: Response) => Promise<T> | T,
+    body?: string,
+  ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.YANDEX_METRICA_TIMEOUT_MS);
 
     try {
       const response = await fetch(url.toString(), {
         method,
-        headers: baseHeaders,
+        headers:
+          body === undefined ? baseHeaders : { ...baseHeaders, "Content-Type": "application/json" },
+        ...(body !== undefined && { body }),
         signal: controller.signal,
       });
 
       if (!response.ok) {
-        const body = await parseErrorBody(response);
-        const message = buildErrorMessage(body, `HTTP ${response.status} ${response.statusText}`);
+        const errBody = await parseErrorBody(response);
+        const message = buildErrorMessage(
+          errBody,
+          `HTTP ${response.status} ${response.statusText}`,
+        );
         const retryAfter = parseRetryAfter(response);
-        throw new YandexApiError(response.status, body.code, message, body.errors, retryAfter);
+        throw new YandexApiError(
+          response.status,
+          errBody.code,
+          message,
+          errBody.errors,
+          retryAfter,
+        );
       }
 
-      return response;
+      return await read(response);
     } catch (err) {
-      if (err instanceof YandexApiError) throw err;
       if (err instanceof Error && err.name === "AbortError") {
         throw new Error(`Request timed out after ${config.YANDEX_METRICA_TIMEOUT_MS}ms`, {
           cause: err,
@@ -116,7 +135,13 @@ export function createHttpClient(config: Config) {
     }
   }
 
-  async function request(method: "GET" | "POST", path: string, params?: Params): Promise<Response> {
+  async function request<T>(
+    method: Method,
+    path: string,
+    read: (response: Response) => Promise<T> | T,
+    params?: Params,
+    body?: string,
+  ): Promise<T> {
     const url = new URL(path, config.YANDEX_METRICA_BASE_URL);
     assertSafeHost(url);
 
@@ -125,160 +150,54 @@ export function createHttpClient(config: Config) {
       sp.forEach((value, key) => url.searchParams.set(key, value));
     }
 
-    let lastError: unknown;
-
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; ; attempt++) {
       try {
-        return await attemptRequest(method, url);
+        return await attemptRequest(method, url, read, body);
       } catch (err) {
-        lastError = err;
-
         // Only retry GET requests — POST may not be idempotent (e.g. createLogsRequest)
-        if (
-          method === "GET" &&
-          err instanceof YandexApiError &&
-          RETRYABLE_STATUSES.has(err.status)
-        ) {
-          if (attempt < MAX_RETRIES) {
-            const delay = err.retryAfter ?? backoffDelay(attempt);
-            await sleep(delay);
-            continue;
-          }
-        }
+        const retryable =
+          method === "GET" && err instanceof YandexApiError && RETRYABLE_STATUSES.has(err.status);
+        if (!retryable || attempt >= MAX_RETRIES) throw err;
 
-        // Non-retryable or max retries reached
-        throw err;
+        const delay = err.retryAfter ?? backoffDelay(attempt);
+        // A long Retry-After goes back to the caller instead of parking the tool call.
+        if (delay > MAX_DELAY_MS) throw err;
+        await sleep(delay);
       }
     }
+  }
 
-    throw lastError;
+  async function readJson<T>(response: Response): Promise<T> {
+    const text = await response.text();
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new Error(`Failed to parse JSON response: ${text.slice(0, 200)}`);
+    }
   }
 
   async function getJson<T>(path: string, params?: Params): Promise<T> {
-    const response = await request("GET", path, params);
-    const text = await response.text();
-    try {
-      return JSON.parse(text) as T;
-    } catch {
-      throw new Error(`Failed to parse JSON response: ${text.slice(0, 200)}`);
-    }
+    return request("GET", path, readJson<T>, params);
   }
 
   async function postJson<T>(path: string, params?: Params): Promise<T> {
-    const response = await request("POST", path, params);
-    const text = await response.text();
-    try {
-      return JSON.parse(text) as T;
-    } catch {
-      throw new Error(`Failed to parse JSON response: ${text.slice(0, 200)}`);
-    }
+    return request("POST", path, readJson<T>, params);
   }
 
   async function postJsonBody<T>(path: string, body: unknown, params?: Params): Promise<T> {
-    const url = new URL(path, config.YANDEX_METRICA_BASE_URL);
-    assertSafeHost(url);
-
-    if (params) {
-      const sp = buildSearchParams(params);
-      sp.forEach((value, key) => url.searchParams.set(key, value));
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.YANDEX_METRICA_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(url.toString(), {
-        method: "POST",
-        headers: {
-          ...baseHeaders,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        const errBody = await parseErrorBody(response);
-        const message = buildErrorMessage(
-          errBody,
-          `HTTP ${response.status} ${response.statusText}`,
-        );
-        const retryAfter = parseRetryAfter(response);
-        throw new YandexApiError(
-          response.status,
-          errBody.code,
-          message,
-          errBody.errors,
-          retryAfter,
-        );
-      }
-
-      const text = await response.text();
-      try {
-        return JSON.parse(text) as T;
-      } catch {
-        throw new Error(`Failed to parse JSON response: ${text.slice(0, 200)}`);
-      }
-    } catch (err) {
-      if (err instanceof YandexApiError) throw err;
-      if (err instanceof Error && err.name === "AbortError") {
-        throw new Error(`Request timed out after ${config.YANDEX_METRICA_TIMEOUT_MS}ms`, {
-          cause: err,
-        });
-      }
-      throw err;
-    } finally {
-      clearTimeout(timer);
-    }
+    return request("POST", path, readJson<T>, params, JSON.stringify(body));
   }
 
-  async function deleteRequest(path: string): Promise<void> {
-    const url = new URL(path, config.YANDEX_METRICA_BASE_URL);
-    assertSafeHost(url);
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.YANDEX_METRICA_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(url.toString(), {
-        method: "DELETE",
-        headers: baseHeaders,
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        const errBody = await parseErrorBody(response);
-        const message = buildErrorMessage(
-          errBody,
-          `HTTP ${response.status} ${response.statusText}`,
-        );
-        const retryAfter = parseRetryAfter(response);
-        throw new YandexApiError(
-          response.status,
-          errBody.code,
-          message,
-          errBody.errors,
-          retryAfter,
-        );
-      }
-    } catch (err) {
-      if (err instanceof YandexApiError) throw err;
-      if (err instanceof Error && err.name === "AbortError") {
-        throw new Error(`Request timed out after ${config.YANDEX_METRICA_TIMEOUT_MS}ms`, {
-          cause: err,
-        });
-      }
-      throw err;
-    } finally {
-      clearTimeout(timer);
-    }
+  async function deleteJson<T>(path: string): Promise<T> {
+    return request("DELETE", path, readJson<T>);
   }
 
+  /** The body is streamed by the caller, so the timeout covers the headers only. */
   async function getRaw(path: string, params?: Params): Promise<Response> {
-    return request("GET", path, params);
+    return request("GET", path, (response) => response, params);
   }
 
-  return { getJson, postJson, postJsonBody, deleteRequest, getRaw };
+  return { getJson, postJson, postJsonBody, deleteJson, getRaw };
 }
 
 export type HttpClient = ReturnType<typeof createHttpClient>;

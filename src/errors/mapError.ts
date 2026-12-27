@@ -17,7 +17,8 @@ function formatApiError(err: YandexApiError): string {
   } else if (err.status === 404) {
     parts.push(`Not found (HTTP 404): ${err.message}`);
   } else if (err.status === 429) {
-    parts.push(`Rate limit exceeded (HTTP 429): ${err.message}. Wait before retrying.`);
+    const wait = err.retryAfter === undefined ? "" : ` ${Math.ceil(err.retryAfter / 1000)} seconds`;
+    parts.push(`Rate limit exceeded (HTTP 429): ${err.message}. Wait${wait} before retrying.`);
   } else if (err.status >= 500) {
     parts.push(`Yandex API server error (HTTP ${err.status}): ${err.message}`);
   } else {

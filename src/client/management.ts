@@ -8,6 +8,9 @@ import {
   validateResponse,
 } from "../schemas/responses.js";
 
+/** Page size the API uses when `per_page` is not sent. */
+const DEFAULT_PER_PAGE = 1000;
+
 export interface ListCountersParams {
   page?: number | undefined;
   per_page?: number | undefined;
@@ -42,11 +45,15 @@ export function createManagementClient(config: Config) {
 
   async function listCounters(params: ListCountersParams): Promise<CountersResponse> {
     const raw = await http.getJson<unknown>("/management/v1/counters", {
-      page: params.page,
+      // The API has no `page`: `offset` is the 1-based number of the first counter.
+      offset:
+        params.page === undefined
+          ? undefined
+          : (params.page - 1) * (params.per_page ?? DEFAULT_PER_PAGE) + 1,
       per_page: params.per_page,
       status: params.status,
       type: params.type,
-      search: params.search,
+      search_string: params.search,
       sort: params.sort,
     });
     return validateResponse(
@@ -85,7 +92,14 @@ export function createManagementClient(config: Config) {
   }
 
   async function deleteCounter(params: DeleteCounterParams): Promise<void> {
-    await http.deleteRequest(`/management/v1/counter/${params.counter_id}`);
+    const result = await http.deleteJson<{ success?: boolean }>(
+      `/management/v1/counter/${params.counter_id}`,
+    );
+    if (result.success !== true) {
+      throw new Error(
+        `Yandex Metrica did not confirm that counter ${params.counter_id} is deleted`,
+      );
+    }
   }
 
   return { listCounters, getCounter, listGoals, createCounter, deleteCounter };
