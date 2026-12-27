@@ -24,7 +24,7 @@ export function registerListLogsRequests(server: McpServer, config: Config): voi
       try {
         const client = createLogsClient(config);
         const result = await client.listLogsRequests(args.counter_id);
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }

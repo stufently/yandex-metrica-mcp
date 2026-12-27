@@ -30,7 +30,7 @@ export function registerCreateCounter(server: McpServer, config: Config): void {
           time_zone_name: args.time_zone_name,
           gdpr_agreement_accepted: args.gdpr_agreement_accepted,
         });
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }

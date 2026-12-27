@@ -24,7 +24,7 @@ export function registerListGoals(server: McpServer, config: Config): void {
       try {
         const client = createManagementClient(config);
         const result = await client.listGoals({ counter_id: args.counter_id });
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }

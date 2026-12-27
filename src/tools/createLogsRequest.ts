@@ -34,7 +34,7 @@ export function registerCreateLogsRequest(server: McpServer, config: Config): vo
           fields: toCommaSeparated(args.fields) ?? "",
           attribution: args.attribution,
         });
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }

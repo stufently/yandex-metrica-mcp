@@ -31,7 +31,7 @@ export function registerEvaluateLogsRequest(server: McpServer, config: Config): 
           source: args.source,
           fields: toCommaSeparated(args.fields) ?? "",
         });
-        return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
       } catch (error) {
         return mapError(error);
       }
