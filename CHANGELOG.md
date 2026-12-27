@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-27
+
+### Changed
+
+- Tool responses are compact JSON without two-space indentation, so they take less of the
+  model's context. The data is unchanged. On five live read calls the text got 20-47%
+  shorter (37.7% in total).
+
 ### Security
 
 - 2026-11-29: Update tsx and ESLint dependencies to pick up esbuild 0.28.2
