@@ -35,14 +35,16 @@ describe("listCounters (mocked)", () => {
     expect(url).toContain("/management/v1/counters");
   });
 
-  it("passes page and per_page params", async () => {
+  it("maps page and search to the parameters the API has", async () => {
     const client = createManagementClient(testConfig());
-    await client.listCounters({ page: 2, per_page: 50 });
+    await client.listCounters({ page: 3, per_page: 50, search: "shop" });
+    await client.listCounters({ page: 2 });
 
     const fetchMock = vi.mocked(fetch);
     const url = fetchMock.mock.calls[0]?.[0] as string;
-    expect(url).toContain("page=2");
-    expect(url).toContain("per_page=50");
+    expect(new URL(url).search).toBe("?offset=101&per_page=50&search_string=shop");
+    const second = fetchMock.mock.calls[1]?.[0] as string;
+    expect(new URL(second).search).toBe("?offset=1001");
   });
 
   it("sends Authorization header with OAuth token", async () => {

@@ -40,6 +40,8 @@ export interface GetComparisonParams {
   limit?: number | undefined;
   offset?: number | undefined;
   accuracy?: string | undefined;
+  currency?: string | undefined;
+  attribution?: string | undefined;
   include_undefined?: boolean | undefined;
   lang?: string | undefined;
   preset?: string | undefined;
@@ -85,6 +87,8 @@ export function createReportingClient(config: Config) {
       limit: params.limit,
       offset: params.offset,
       accuracy: params.accuracy,
+      currency: params.currency,
+      attribution: params.attribution,
       include_undefined: params.include_undefined,
       lang: params.lang,
       preset: params.preset,

@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `yandex_metrica_list_counters`: `page` and `search` were sent under names the API does not
+  have, so every page was the first one and the search was ignored. They are now sent as
+  `offset` and `search_string`.
+- `yandex_metrica_get_report`: a period comparison no longer drops `currency` and
+  `attribution`; `filters_a` / `filters_b` without a second period are refused instead of
+  ignored.
+- `yandex_metrica_delete_counter` reports success only when the API answers `success: true`.
+- The request timeout also covers reading a JSON response, and a `Retry-After` longer than
+  30 seconds is returned to the caller instead of blocking the tool call.
+- A release tag that differs from `package.json` stops the Docker workflow before the image
+  is pushed.
+
 ## [0.2.4] - 2026-12-27
 
 ### Changed
